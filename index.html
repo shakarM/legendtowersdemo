@@ -172,6 +172,22 @@ html{scroll-padding-top:106px!important}
 .fpanel .homes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .fpanel .homes button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:inherit;font:400 14px "Instrument Sans",sans-serif;cursor:pointer}
 .fpanel .homes button:hover{border-color:var(--gold)}
+.fwrap{position:relative}
+.hots{position:absolute;inset:0}
+.hot{position:absolute;border:0;padding:0;margin:0;background:rgba(177,138,69,0);outline:1px solid transparent;cursor:pointer;transition:background .2s,outline-color .2s}
+.hot span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:500 11px/1 "Instrument Sans",sans-serif;color:#fff;background:#26120D;padding:5px 8px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .2s}
+.hot:hover,.hot:focus-visible,.hot.lit{background:rgba(177,138,69,.28);outline-color:#B18A45}
+.hot:hover span,.hot:focus-visible span,.hot.lit span{opacity:1}
+.uview{display:flex;flex-direction:column;gap:10px}
+.uview[hidden],.fwrap[hidden]{display:none}
+.uhead{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#7A6A60}
+.uview .back{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #EAE3DA;background:#fff;color:#26120D;font:400 13px "Instrument Sans",sans-serif;cursor:pointer}
+#uimg{width:100%;max-height:300px;object-fit:contain;mix-blend-mode:multiply;animation:uin .35s ease both}
+@keyframes uin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.ufoot{display:flex;justify-content:space-between;align-items:end;gap:10px;color:#26120D;border-top:1px solid #EAE3DA;padding-top:10px}
+.ufoot b{display:block;font-weight:500;font-size:16px}.ufoot span{font-size:13px;color:#7A6A60}
+.ulink{background:none;border:0;color:#B18A45;font:500 14px "Instrument Sans",sans-serif;cursor:pointer;padding:8px 0}
+.fpanel .homes button.on{border-color:var(--gold);background:var(--gold);color:#fff}
 .tlab{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;letter-spacing:.02em;color:#26120D;background:rgba(255,255,255,.85);padding:5px 12px;border-radius:999px;white-space:nowrap;transform:translate(-50%,-100%)}
 .ftip{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;color:#fff;background:#26120D;padding:5px 10px;border-radius:6px;white-space:nowrap;transform:translate(12px,-120%);display:none}
 .stage canvas.hov{cursor:pointer}
@@ -214,8 +230,15 @@ html{scroll-padding-top:106px!important}
           <button type="button" data-l="8" aria-pressed="true">8 homes</button>
           <button type="button" data-l="12" aria-pressed="false">12 homes</button>
         </div>
-        <div class="fplan"><img id="fimg" src="img/floor-8.webp" loading="lazy" alt="Floor plan with eight homes around the central core"></div>
-        <p class="lbl" style="margin:16px 0 0">Homes on this floor · tap to view</p>
+        <div class="fplan" id="fplan">
+          <div class="fwrap" id="fwrap"><img id="fimg" src="img/floor-8.webp" loading="lazy" alt="Floor plan with eight homes around the central core"><div class="hots" id="hots"></div></div>
+          <div class="uview" id="uview" hidden>
+            <div class="uhead"><button type="button" class="back" id="uback">← Whole floor</button><span id="uwhere"></span></div>
+            <img id="uimg" alt="">
+            <div class="ufoot"><div><b id="uname"></b><span id="ubeds"></span></div><button type="button" class="ulink" id="udet">Details →</button></div>
+          </div>
+        </div>
+        <p class="lbl" style="margin:16px 0 0" id="hlbl">Tap a home on the plan, or choose a type</p>
         <div class="homes" id="homes"></div>
         <a class="btn" href="#register" id="fcta" style="margin-top:20px">Register for this floor</a>
       </aside>
@@ -503,6 +526,23 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 /* floor explorer (driven by the 3D model) */
 const N=27;
 let st={t:'A',f:18,l:'8'};
+/* home positions on each floor plan, in % of the drawing: [type, left, top, right, bottom, where] */
+const HOT={'8':[
+ ['A',3,21,27,57,'north-west corner'],['B2',27,21,52,55,'north side'],['B1',57,21,77,55,'north side'],['A',77,21,100,57,'north-east corner'],
+ ['A',3,57,27,95,'south-west corner'],['B1',27,62,52,95,'south side'],['B2',57,62,77,95,'south side'],['A',77,57,100,95,'south-east corner']],
+ '12':[
+ ['C',14,16,32,33,'north-west corner'],['B2',32,16,51.5,45,'north side'],['B1',55.5,16,71,45,'north side'],['C',71,16,89,33,'north-east corner'],
+ ['D',14,33,29,45,'west side'],['D',73,33,89,45,'east side'],['D',14,45,29,57,'west side'],['D',73,45,89,57,'east side'],
+ ['C',14,57,32,74,'south-west corner'],['B1',32,47,51.5,74,'south side'],['B2',55.5,47,71,74,'south side'],['C',71,57,89,74,'south-east corner']]};
+const lit=id=>{document.querySelectorAll('#hots .hot').forEach(h=>h.classList.toggle('lit',h.dataset.id===id));document.querySelectorAll('#homes button').forEach(b=>b.classList.toggle('on',b.dataset.id===id||b.dataset.id===st.u))};
+const showU=(id,pos)=>{const i=U.findIndex(u=>u.id===id),u=U[i];st.u=id;
+ $('fwrap').hidden=true;$('uview').hidden=false;
+ const ui=$('uimg');ui.style.animation='none';ui.offsetWidth;ui.style.animation='';ui.src=`img/plan-${u.id}.webp`;ui.alt=`${u.name} floor plan`;
+ $('uwhere').textContent=`Tower ${st.t} · Floor ${st.f}${pos?' · '+pos:''}`;
+ $('uname').textContent=`${u.name} · ${u.gross} m²`;$('ubeds').textContent=u.beds;
+ $('udet').onclick=()=>openU(i);$('hlbl').textContent='Homes on this floor';lit(null)};
+const hideU=()=>{st.u=null;$('fwrap').hidden=false;$('uview').hidden=true;$('hlbl').textContent='Tap a home on the plan, or choose a type';lit(null)};
+$('uback').addEventListener('click',hideU);
 const mix={'8':[['A',4],['B1',2],['B2',2]],'12':[['B1',2],['B2',2],['C',4],['D',4]]};
 const render=()=>{
  document.querySelectorAll('#tpick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===st.t));
@@ -511,8 +551,11 @@ const render=()=>{
  const z=st.f<=9?['Garden level','Over the gardens, water and the boulevard']:st.f<=18?['City level','Wide views across Al-Mansour']:['Skyline level','Above the city, views to the horizon'];
  $('fhead').textContent=`Tower ${st.t} · ${z[0]}`;$('fdesc').textContent=z[1];
  const img=$('fimg');img.src=`img/floor-${st.l}.webp`;img.alt=`Floor plan with ${st.l} homes around the central core`;
- $('homes').innerHTML=mix[st.l].map(m=>{const i=U.findIndex(u=>u.id===m[0]);return `<button type="button" data-i="${i}">${m[1]} × ${U[i].name} · ${U[i].gross} m²</button>`}).join('');
- $('homes').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>openU(+b.dataset.i)));
+ $('hots').innerHTML=HOT[st.l].map(([id,x0,y0,x1,y1,pos])=>`<button type="button" class="hot" data-id="${id}" data-pos="${pos}" style="left:${x0}%;top:${y0}%;width:${x1-x0}%;height:${y1-y0}%" aria-label="Type ${id}, ${pos}"><span>${id}</span></button>`).join('');
+ $('hots').querySelectorAll('.hot').forEach(b=>{b.addEventListener('click',()=>showU(b.dataset.id,b.dataset.pos));b.addEventListener('mouseenter',()=>lit(b.dataset.id));b.addEventListener('mouseleave',()=>lit(null))});
+ $('homes').innerHTML=mix[st.l].map(m=>{const i=U.findIndex(u=>u.id===m[0]);return `<button type="button" data-id="${m[0]}">${m[1]} × ${U[i].name} · ${U[i].gross} m²</button>`}).join('');
+ $('homes').querySelectorAll('button').forEach(b=>{b.addEventListener('click',()=>showU(b.dataset.id));b.addEventListener('mouseenter',()=>lit(b.dataset.id));b.addEventListener('mouseleave',()=>lit(null))});
+ hideU();
  dispatchEvent(new CustomEvent('lt-floor',{detail:{t:st.t,f:st.f}}));
 };
 const set=o=>{Object.assign(st,o);st.f=Math.max(1,Math.min(N,st.f));render()};
